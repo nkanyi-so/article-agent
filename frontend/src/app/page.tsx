@@ -112,6 +112,7 @@ export default function EntryPage() {
   // browser's own runs are read. Shown earlier, it moved down the page as they arrived,
   // and a link that moves under a finger opens something else.
   const settled = loaded.state !== "loading" && mine !== null;
+  const needsText = !transcript.trim() || !title.trim();
 
   return (
     <div className="page" style={{ maxWidth: 920, display: "grid", gap: 22 }}>
@@ -193,7 +194,7 @@ export default function EntryPage() {
       {settled && (
         <section className="panel">
           <h2 className="micro" style={{ margin: "0 0 10px" }}>Or paste a transcript</h2>
-          <p style={{ margin: "0 0 10px", color: "var(--text2)", fontSize: 13, lineHeight: 1.6 }}>
+          <p id="paste-about" style={{ margin: "0 0 10px", color: "var(--text2)", fontSize: 13, lineHeight: 1.6 }}>
             {pasteEnabled
               ? "One turn per line, each starting with the speaker's name and a colon. This calls the models and costs a few cents."
               : "Not available here: this demo replays recordings and has no key, so it cannot write about a new transcript. Running the project locally with your own key enables this box."}
@@ -213,16 +214,24 @@ export default function EntryPage() {
             rows={5}
             placeholder={"Ana Ruiz: We open the second depot in May.\nLeo Brandt: The budget for it was approved last week."}
             aria-label="Transcript"
-            style={{ width: "100%", padding: "8px 10px", borderRadius: 6, border: "1px solid var(--border2)", background: "var(--inset)", color: "var(--text)", fontFamily: "var(--font-mono), monospace", fontSize: 12.5, opacity: pasteEnabled ? 1 : 0.6 }}
+            style={{ width: "100%", padding: "8px 10px", borderRadius: 6, border: "1px solid var(--border2)", background: "var(--inset)", color: "var(--text)", fontFamily: "var(--font-mono), monospace", fontSize: 12.5 }}
           />
-          <div style={{ marginTop: 10 }}>
+          <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px" }}>
             <Button
               variant="primary"
               disabled={!pasteEnabled || !transcript.trim() || !title.trim()}
+              aria-describedby={!pasteEnabled ? "paste-about" : needsText ? "paste-needs" : undefined}
               onClick={() => follow(title, (onEvent) => api.startPaste(transcript, title, onEvent))}
             >
               Write the article
             </Button>
+            {/* Where the box works, an unavailable button says what it is waiting for.
+                Where it does not, the paragraph above has already said why. */}
+            {pasteEnabled && needsText && (
+              <span id="paste-needs" style={{ color: "var(--text2)", fontSize: 13 }}>
+                Add a title and a transcript first.
+              </span>
+            )}
           </div>
         </section>
       )}
