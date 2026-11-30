@@ -5,12 +5,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { api } from "@/lib/api";
 import { myRuns } from "@/lib/my-runs";
-import type { RunRow } from "@/lib/types";
+import { runLabel } from "@/lib/run-label";
+import type { RunRow, SeedSummary } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 
 export function Sidebar() {
   const pathname = usePathname();
   const [runs, setRuns] = useState<RunRow[]>([]);
+  // The seeds as the API describes them: a run's second line is read from these.
+  const [seeds, setSeeds] = useState<SeedSummary[]>([]);
   // The path the list was last loaded for. While it differs from the current
   // path a reload is in flight, so "loading" needs no state of its own.
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
@@ -21,11 +24,13 @@ export function Sidebar() {
     // In demo mode the list is the seeded runs plus the runs this browser started: on the
     // host each backend instance has its own list, which would change under the visitor.
     Promise.all([api.listRuns(), api.config().catch(() => null)])
-      .then(([stored, config]) => {
+      .then(([stored, config]): [RunRow[], SeedSummary[]] => {
+        const known = config?.seeds ?? [];
         if (config?.mode !== "demo") {
-          return stored
-            .slice()
-            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+          return [
+            stored.slice().sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
+            known,
+          ];
         }
         const seeded = stored.filter((run) => run.pinned);
         const mine: RunRow[] = myRuns().map((run) => ({
@@ -41,12 +46,13 @@ export function Sidebar() {
           parent_run_id: null,
           replay_from_stage: null,
         }));
-        return [...mine, ...seeded];
+        return [[...mine, ...seeded], known];
       })
-      .catch((): RunRow[] => [])
-      .then((sorted) => {
+      .catch((): [RunRow[], SeedSummary[]] => [[], []])
+      .then(([sorted, known]) => {
         if (stale) return;
         setRuns(sorted);
+        setSeeds(known);
         setLoadedFor(pathname);
       });
     return () => {
@@ -129,7 +135,7 @@ export function Sidebar() {
                 <div
                   key={i}
                   style={{
-                    height: 44,
+                    height: 74,
                     borderRadius: 7,
                     background: "var(--surface)",
                     opacity: 1 - i * 0.2,
@@ -166,8 +172,9 @@ export function Sidebar() {
             runs.map((run) => {
               const href = `/runs/${run.id}`;
               const active = pathname === href;
-              // The part of the title before the colon is the organisation: short enough to scan.
-              const label = `${run.title.split(":")[0]}${run.pinned ? "" : run.source === "replay" ? " · re-run" : " · run"}`;
+              // The part of the title before the colon is the organisation: short enough to
+              // scan. The second line tells two runs of one organisation apart.
+              const label = runLabel(run, seeds);
               const statusColor =
                 run.status === "completed"
                   ? "var(--pass)"
@@ -204,8 +211,9 @@ export function Sidebar() {
                       lineHeight: 1.3,
                     }}
                   >
-                    {label}
+                    {label.name}
                   </span>
+                  {label.note && <span className={`run-note${label.warn ? " warn" : ""}`}>{label.note}</span>}
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                     <span
                       style={{
