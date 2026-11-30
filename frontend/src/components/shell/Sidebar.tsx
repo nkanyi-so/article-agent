@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { api } from "@/lib/api";
 import { myRuns } from "@/lib/my-runs";
-import { runLabel } from "@/lib/run-label";
+import { rowOf, runLabel } from "@/lib/run-label";
 import type { RunRow, SeedSummary } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 
@@ -33,19 +33,7 @@ export function Sidebar() {
           ];
         }
         const seeded = stored.filter((run) => run.pinned);
-        const mine: RunRow[] = myRuns().map((run) => ({
-          id: run.id,
-          title: run.title,
-          created_at: run.at,
-          status: "completed",
-          source: run.kind === "re-run" ? "replay" : "seed",
-          mode: "demo",
-          pinned: false,
-          error: null,
-          seed_id: null,
-          parent_run_id: null,
-          replay_from_stage: null,
-        }));
+        const mine: RunRow[] = myRuns().map(rowOf);
         return [[...mine, ...seeded], known];
       })
       .catch((): [RunRow[], SeedSummary[]] => [[], []])
@@ -77,6 +65,7 @@ export function Sidebar() {
       <div style={{ padding: "12px 12px 8px", flexShrink: 0 }}>
         <Link
           href="/"
+          className="tap-44"
           style={{
             display: "flex",
             alignItems: "center",

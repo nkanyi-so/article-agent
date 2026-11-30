@@ -10,6 +10,7 @@ import { api, ApiError, messageFor } from "@/lib/api";
 import { CLAIM, DEMO_LINE, linkMayStartRuns } from "@/lib/copy";
 import { applyEvent, startLiveRun, type LiveRun } from "@/lib/live";
 import { myRuns, rememberRun, type MyRun } from "@/lib/my-runs";
+import { rowOf, runLabel } from "@/lib/run-label";
 import type { ConfigResponse } from "@/lib/types";
 
 // While the transcripts load, as many empty panels as the demo has transcripts hold their place.
@@ -179,14 +180,20 @@ export default function EntryPage() {
       {settled && mine.length > 0 && (
         <section aria-label="Runs you started">
           <h2 className="micro" style={{ margin: "0 0 10px" }}>Runs you started in this browser</h2>
-          <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 6 }}>
-            {mine.map((run) => (
-              <li key={run.id}>
-                <Link className="link" href={`/runs/${run.id}`}>
-                  {run.title.split(":")[0]} · {run.kind}
-                </Link>
-              </li>
-            ))}
+          {/* A narrow screen has no sidebar, so this is its list of runs: each run gets the
+              same two lines as there, and two re-runs of one transcript can be told apart. */}
+          <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 2 }}>
+            {mine.map((run) => {
+              const label = runLabel(rowOf(run), config?.seeds ?? []);
+              return (
+                <li key={run.id}>
+                  <Link className="my-run" href={`/runs/${run.id}`}>
+                    <span>{label.name}</span>
+                    {label.note && <span className={`run-note${label.warn ? " warn" : ""}`}>{label.note}</span>}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -205,7 +212,7 @@ export default function EntryPage() {
             disabled={!pasteEnabled}
             placeholder="Title, for example: Harbour committee, March meeting"
             aria-label="Title"
-            style={{ width: "100%", padding: "8px 10px", marginBottom: 8, borderRadius: 6, border: "1px solid var(--border2)", background: "var(--inset)", color: "var(--text)" }}
+            style={{ width: "100%", minHeight: 44, padding: "8px 10px", marginBottom: 8, borderRadius: 6, border: "1px solid var(--border2)", background: "var(--inset)", color: "var(--text)" }}
           />
           <textarea
             value={transcript}

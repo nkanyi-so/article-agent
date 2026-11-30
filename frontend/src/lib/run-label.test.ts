@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runLabel } from "./run-label";
+import { rowOf, runLabel } from "./run-label";
 import type { RunRow, SeedSummary } from "./types";
 
 const SEEDS: SeedSummary[] = [
@@ -83,5 +83,18 @@ describe("a run's two lines in the list", () => {
       note: null,
       warn: false,
     });
+  });
+
+  it("gives the runs this browser remembered the same two lines wherever they are listed", () => {
+    const at = "2026-11-30T09:00:00.000Z";
+    const first = rowOf({ id: "seed-sallowfield-dental--r-draft--0a1b2c3d", title: SEEDS[1]!.title, kind: "re-run", at });
+    const second = rowOf({ id: "seed-sallowfield-dental--r-ground--4e5f6a7b", title: SEEDS[1]!.title, kind: "re-run", at });
+    expect(first).toMatchObject({ source: "replay", pinned: false, status: "completed", created_at: at });
+    expect(runLabel(first, SEEDS)).toEqual({ name: "Sallowfield Dental Group · re-run", note: "Re-run from the draft stage", warn: false });
+    // Two re-runs of one transcript share a first line. The second line tells them apart.
+    expect(runLabel(second, SEEDS).name).toBe(runLabel(first, SEEDS).name);
+    expect(runLabel(second, SEEDS).note).toBe("Re-run from the ground stage");
+    const run = rowOf({ id: "s--quillmoor-books--0a1b2c3d", title: "Quillmoor Books: interview with the founder", kind: "run", at });
+    expect(runLabel(run, SEEDS)).toEqual({ name: "Quillmoor Books · run", note: "Interview with the founder", warn: false });
   });
 });
