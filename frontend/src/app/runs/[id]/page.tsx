@@ -65,6 +65,7 @@ export default function RunPage() {
       </div>
     );
   }
-  // Keyed by the run, so a re-run opens with nothing chosen from the run before it.
+  // Keyed by the run, so a re-run opens on its own first sentence, not on what was chosen
+  // in the run before it.
   return <RunScreen key={loaded.run.run.id} run={loaded.run} />;
 }

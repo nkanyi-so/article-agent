@@ -4,12 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError, messageFor } from "@/lib/api";
-import { replayedFromRecordings } from "@/lib/article";
+import { openingSentence, replayedFromRecordings } from "@/lib/article";
 import { DEMO_LINE, linkMayStartRuns } from "@/lib/copy";
 import { formatDate } from "@/lib/format";
 import { applyEvent, startLiveRun, type LiveRun } from "@/lib/live";
 import { rememberRun } from "@/lib/my-runs";
-import { STAGES, type RunDetail, type StageName } from "@/lib/types";
+import { STAGES, type ConfigResponse, type RunDetail, type StageName } from "@/lib/types";
 import { ArticlePanel, EvidencePanel, FlagList, RemovedList, ScoreCards, type Selection } from "./ArticleParts";
 import { LiveStages } from "./LiveStages";
 import { Trace } from "./Trace";
@@ -30,22 +30,38 @@ function fromAddress(): { selected: Selection; stage: StageName | null; rerun: S
 export function RunScreen({ run }: { run: RunDetail }) {
   const router = useRouter();
   const [initial] = useState(fromAddress);
-  const [selected, setSelected] = useState<Selection>(
-    typeof initial.selected === "number" && initial.selected >= (run.article?.claims.length ?? 0)
-      ? null
-      : initial.selected
+  // What is shown, and whether the visitor chose it (here, or through the address). A
+  // completed run opens on its first sentence, so the lines behind it are already there.
+  // That one is not the visitor's choice: it is not written to the address, and on a
+  // phone its lines stay in the page and do not come up over the article.
+  const [choice, setChoice] = useState<{ selected: Selection; chosen: boolean }>(() => {
+    const asked =
+      typeof initial.selected === "number" && initial.selected >= (run.article?.claims.length ?? 0)
+        ? null
+        : initial.selected;
+    return asked !== null ? { selected: asked, chosen: true } : { selected: openingSentence(run), chosen: false };
+  });
+  const { selected } = choice;
+  const select = useCallback((next: Selection) => setChoice({ selected: next, chosen: true }), []);
+  // Choosing the chosen sentence again lets go of it. The sentence the run opened on has
+  // not been chosen yet, so the first press on it keeps it.
+  const toggle = useCallback(
+    (next: Selection) =>
+      setChoice((now) => ({ selected: now.chosen && now.selected === next ? null : next, chosen: true })),
+    []
   );
   const [replay, setReplay] = useState<{ from: StageName; live: LiveRun } | null>(null);
   const [replayError, setReplayError] = useState<string | null>(null);
+  const [mode, setMode] = useState<ConfigResponse["mode"] | null>(null);
 
   // The address follows the chosen sentence, so a view of one sentence can be shared.
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
-    if (selected === null) query.delete("claim");
-    else query.set("claim", String(selected));
+    if (choice.selected === null || !choice.chosen) query.delete("claim");
+    else query.set("claim", String(choice.selected));
     const text = query.toString();
     window.history.replaceState(null, "", `${window.location.pathname}${text ? `?${text}` : ""}`);
-  }, [selected]);
+  }, [choice]);
 
   const startReplay = useCallback(
     (from: StageName) => {
@@ -73,16 +89,18 @@ export function RunScreen({ run }: { run: RunDetail }) {
     [router, run.run.id, run.run.title]
   );
 
-  // `?rerun=draft` starts a re-run on arrival, but only when the server says it replays
-  // recordings: a link must never be able to start a paid run.
+  // The server says whether a re-run replays recordings or calls the models: the trace
+  // says what a re-run costs from that. `?rerun=draft` starts a re-run on arrival, but
+  // only when the server replays recordings: a link must never be able to start a paid run.
   useEffect(() => {
     const from = initial.rerun;
-    if (!from) return;
     let stale = false;
     api
       .config()
       .then((config) => {
-        if (!stale && linkMayStartRuns(config)) startReplay(from);
+        if (stale) return;
+        setMode(config.mode);
+        if (from && linkMayStartRuns(config)) startReplay(from);
       })
       .catch(() => undefined);
     return () => {
@@ -92,7 +110,7 @@ export function RunScreen({ run }: { run: RunDetail }) {
 
   const { article } = run;
   const replayed = replayedFromRecordings(run);
-  const busy = replay !== null && replay.live.ended === null;
+  const busyFrom = replay !== null && replay.live.ended === null ? replay.from : null;
 
   return (
     <div className="page" style={{ display: "grid", gap: 20 }}>
@@ -151,15 +169,15 @@ export function RunScreen({ run }: { run: RunDetail }) {
         <>
           <ScoreCards run={run} />
           <div className="run-grid">
-            <ArticlePanel run={run} selected={selected} onSelect={setSelected} />
-            <EvidencePanel run={run} selected={selected} onClose={() => setSelected(null)} />
+            <ArticlePanel run={run} selected={selected} onSelect={toggle} />
+            <EvidencePanel run={run} selected={selected} sheet={choice.chosen} onClose={() => select(null)} />
           </div>
-          <FlagList run={run} onSelect={setSelected} />
+          <FlagList run={run} onSelect={select} />
           <RemovedList run={run} />
         </>
       )}
 
-      <Trace run={run} openStage={initial.stage} busy={busy} onReplay={startReplay} />
+      <Trace run={run} openStage={initial.stage} busyFrom={busyFrom} mode={mode} onReplay={startReplay} />
     </div>
   );
 }

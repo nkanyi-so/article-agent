@@ -4,9 +4,11 @@ interface StatCardProps {
   label: string;
   value: ReactNode;
   accent?: boolean;
+  /** One plain line under the value: what the number counts. */
+  note?: string;
 }
 
-export function StatCard({ label, value, accent = false }: StatCardProps) {
+export function StatCard({ label, value, accent = false, note }: StatCardProps) {
   return (
     <div
       style={{
@@ -42,6 +44,7 @@ export function StatCard({ label, value, accent = false }: StatCardProps) {
       >
         {value}
       </div>
+      {note && <div className="stat-note">{note}</div>}
     </div>
   );
 }

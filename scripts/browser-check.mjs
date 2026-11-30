@@ -7,7 +7,7 @@
 //
 // It clicks with real mouse events at the element's position, through the DevTools
 // protocol. It starts two runs per width (one run, one re-run) and reads everything else.
-// Eighteen steps: nine at each width.
+// Twenty steps: ten at each width.
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -145,7 +145,37 @@ async function journey(width, metrics) {
     await click("the Sallowfield article", `(${byText(".panel", "Sallowfield Dental Group")})?.querySelector("a button")`);
     await until("the article", async () => (await text()).includes("SENTENCES KEPT") || (await text()).includes("Sentences kept"));
     await until("its sentences", () => js(`document.querySelectorAll("article .sentence").length > 5`));
-    return await js(`location.pathname`);
+    // A completed run opens on its first sentence: the lines behind it are there before
+    // anything is chosen. On a phone they are in the page, not a sheet over the article.
+    const opened = await js(`(() => { const panel = document.querySelector(".evidence");
+      const first = document.querySelector("article p .sentence");
+      const close = document.querySelector(".evidence-close");
+      return { lines: panel.querySelectorAll(".line").length, cited: panel.innerText.toLowerCase().includes("cited by the model"),
+        pressed: first.getAttribute("aria-pressed"), sheet: getComputedStyle(close).display !== "none", query: location.search }; })()`);
+    if (!opened.cited || opened.lines < 1) throw new Error("the lines behind the first sentence are not shown on arrival");
+    if (opened.pressed !== "true") throw new Error("the first sentence is not marked as the one shown");
+    if (opened.sheet) throw new Error("the lines came up as a sheet before anything was chosen");
+    if (opened.query.includes("claim=")) throw new Error("the address names a sentence nobody chose");
+    const tiles = await js(`[...document.querySelectorAll(".score-row .stat-note")].map((el) => el.innerText)`);
+    if (tiles.length !== 4 || tiles[0] !== "In the article below.") throw new Error(`expected a line under each of four tiles, got ${JSON.stringify(tiles)}`);
+    return `${await js(`location.pathname`)}; opens on its first sentence with ${opened.lines} cited line(s) shown`;
+  });
+
+  await step(width, "how the score is counted opens in place", async () => {
+    const toggle = `document.querySelector(".score-foot button")`;
+    const before = await js(`({ expanded: ${toggle}?.getAttribute("aria-expanded"), label: ${toggle}?.innerText, height: ${toggle}?.getBoundingClientRect().height })`);
+    if (before.expanded !== "false" || before.label !== "How this is scored") throw new Error(`the control starts as ${JSON.stringify(before)}`);
+    if (before.height < 44) throw new Error(`the control is ${before.height}px tall: too small for a finger`);
+    const page = await text();
+    if (!page.includes("Code checks on this run: all passed.")) throw new Error("the code checks line is not in view");
+    if (page.includes("Judged supported counts")) throw new Error("the fine print is in view before it is asked for");
+    await click("How this is scored", toggle);
+    await until("the fine print", async () => (await text()).includes("Judged supported counts each sentence and the headline"));
+    if (!(await text()).includes("With the cited lines entirely alone it is")) throw new Error("the stricter figure is missing");
+    const after = await js(`({ expanded: ${toggle}.getAttribute("aria-expanded"), label: ${toggle}.innerText, controls: !!document.getElementById(${toggle}.getAttribute("aria-controls")) })`);
+    if (after.expanded !== "true" || after.label !== "Hide how this is scored" || !after.controls) throw new Error(`after opening, the control is ${JSON.stringify(after)}`);
+    await shot(width, "1b-scoring");
+    return "closed on arrival; opens below the tiles and says so with aria-expanded";
   });
 
   await step(width, "choose a normal sentence: its cited line and the code-added question", async () => {
@@ -180,6 +210,9 @@ async function journey(width, metrics) {
     if (!page.toLowerCase().includes("removed by code")) throw new Error("no removed list");
     const reason = await js(`document.querySelector(".note-removed")?.innerText`);
     if (!reason || !reason.includes("Code:")) throw new Error("no reason shown");
+    // Each list says what it is: one is an opinion, the other a fixed rule.
+    if (!page.includes("Each check is a fixed rule, not an opinion.")) throw new Error("the removed list does not say it is a rule");
+    if (!page.includes("That is an opinion, so they stay in the article, marked.")) throw new Error("the flagged list does not say it is an opinion");
     return reason.split("\n").pop();
   });
 
@@ -211,9 +244,27 @@ async function journey(width, metrics) {
 
   await step(width, "re-run from the draft stage", async () => {
     if (!runPath) throw new Error("no run to re-run");
+    const reruns = `[...document.querySelectorAll("ol:not([aria-live]) > li")].map((li) => [...li.querySelectorAll("button")].at(-1))`;
+    const idle = await js(`${reruns}.map((b) => [b.innerText, b.disabled])`);
+    if (idle.length !== 5 || idle.some(([label, disabled]) => label !== "Re-run from here" || disabled)) {
+      throw new Error(`before a re-run every stage offers one: ${JSON.stringify(idle)}`);
+    }
+    // What a re-run costs depends on the server, so the line arrives once the server has said it replays recordings.
+    await until("the trace to say what a re-run does here", async () =>
+      (await text()).includes("Re-run from here replays that stage and every stage after it from the recordings. It costs nothing"), 15000);
     await click("Re-run from here (draft)", `[...document.querySelectorAll("button")].filter((b) => b.innerText.includes("Re-run from here"))[2]`);
+    // The re-run starts: its stages appear under a heading that names the stage. Read in
+    // the same look, because on the host a replay can be over in a moment: the pressed
+    // button says so, the others are off, and a status line says why.
     // Headings are shown in capitals, and the page's text comes back as shown.
-    await until("the re-run to start", async () => (await text()).toLowerCase().includes("re-running from the draft stage"), 15000);
+    const busy = await until("the re-run to start", () => js(`(() => { const buttons = ${reruns};
+      const heading = document.querySelector('section[aria-label="Re-run in progress"] h2')?.innerText.toLowerCase() ?? "";
+      if (!heading.includes("re-running from the draft stage")) return null;
+      const status = document.querySelector('[role="status"].rerun-status')?.innerText ?? "";
+      return { labels: buttons.map((b) => b.innerText), off: buttons.map((b) => b.disabled), status }; })()`), 15000);
+    if (busy.labels[2] !== "Re-running…" || busy.off[2]) throw new Error(`the pressed button reads ${JSON.stringify(busy.labels[2])}`);
+    if (!busy.off.every((off, at) => off === (at !== 2))) throw new Error(`the other re-run buttons are not off: ${JSON.stringify(busy.off)}`);
+    if (!busy.status.includes("Re-running from the draft stage") || !busy.status.includes("off until it finishes")) throw new Error(`the status line reads: ${busy.status}`);
     await shot(width, "7-rerun");
     await until("the new run's page", async () => {
       const path = await js(`location.pathname`);
@@ -241,6 +292,19 @@ async function journey(width, metrics) {
         if (next !== first) throw new Error("the sidebar's list changed between loads");
       }
       if ((first.match(/seed-/g) ?? []).length !== 4) throw new Error(`expected 4 seeded runs in the sidebar: ${first}`);
+      // Each run has a second line, and no two runs read the same. The run whose draft
+      // was altered says so, in the warning colour.
+      const lines = await js(`[...document.querySelectorAll("nav.sidebar a[href^='/runs/']")].map((a) => { const note = a.querySelector(".run-note");
+        return { href: a.getAttribute("href"), name: a.firstElementChild.innerText, note: note?.innerText ?? "", warn: !!note?.classList.contains("warn") }; })`);
+      const seeded = lines.filter((line) => line.href.startsWith("/runs/seed-") && !line.href.includes("--"));
+      if (seeded.some((line) => !line.note)) throw new Error(`a seeded run has no second line: ${JSON.stringify(seeded)}`);
+      if (new Set(seeded.map((line) => `${line.name} / ${line.note}`)).size !== seeded.length) throw new Error(`two runs read the same: ${JSON.stringify(seeded)}`);
+      const altered = seeded.filter((line) => line.warn);
+      if (altered.length !== 1 || !altered[0].href.endsWith("korvath-altered") || !altered[0].note.toLowerCase().includes("altered")) {
+        throw new Error(`the altered run is not marked: ${JSON.stringify(seeded)}`);
+      }
+      const rerun = lines.find((line) => line.href.includes("--r-draft--"));
+      if (!rerun?.name.endsWith("· re-run") || rerun.note !== "Re-run from the draft stage") throw new Error(`the re-run reads ${JSON.stringify(rerun)}`);
       where = "the sidebar (same on four loads) and the first page";
     }
     await click("one of this browser's runs", `document.querySelector('section[aria-label="Runs you started"] a')`);

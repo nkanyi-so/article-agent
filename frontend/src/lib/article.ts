@@ -66,6 +66,16 @@ export function paragraphs(article: Article, evaluation: EvalReport | null | und
   return [...groups.keys()].sort((a, b) => a - b).map((key) => groups.get(key) ?? []);
 }
 
+/**
+ * The sentence a completed run opens on: the first sentence of the article body, so the
+ * panel of transcript lines is never empty on arrival. Null for a run that did not
+ * complete, or an article with no sentences.
+ */
+export function openingSentence(run: RunDetail): number | null {
+  if (run.run.status !== "completed" || !run.article) return null;
+  return paragraphs(run.article, run.evaluation)[0]?.[0]?.index ?? null;
+}
+
 /** The judge's verdict on the headline, or null when it gave none (a fallback title). */
 export function headlineVerdict(evaluation: EvalReport | null | undefined): Verdict | null {
   return verdictFor(evaluation, null);

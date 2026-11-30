@@ -5,13 +5,14 @@ import {
   evidenceFor,
   flags,
   headlineVerdict,
+  openingSentence,
   paragraphs,
   removalReason,
   replayedFromRecordings,
   scores,
   stageSummary,
 } from "./article";
-import { CLAIM, linkMayStartRuns } from "./copy";
+import { CLAIM, REMOVED_EXPLAINER, TILE_NOTES, flaggedExplainer, linkMayStartRuns, rerunExplainer, rerunStatus } from "./copy";
 import type { RunDetail } from "./types";
 
 const segment = (index: number, speaker: string, text: string) => ({ index, turn: index, speaker, line: index + 1, text });
@@ -101,6 +102,24 @@ describe("the article's sentences", () => {
     const bare = run({ evaluation: null });
     expect(paragraphs(bare.article!, null).flat().every((s) => !s.flagged)).toBe(true);
     expect(scores(bare).codeChecksPassed).toBeNull();
+  });
+});
+
+describe("the sentence a run opens on", () => {
+  it("is the first sentence of the article body on a completed run", () => {
+    expect(openingSentence(run())).toBe(0);
+  });
+
+  it("is the first sentence of the first paragraph, whatever order the claims are stored in", () => {
+    const shuffled = run();
+    shuffled.article!.claims[0]!.paragraph = 2;
+    expect(openingSentence(shuffled)).toBe(1);
+  });
+
+  it("is nothing on a run that failed, or one with no article or no sentences", () => {
+    expect(openingSentence(run({ run: { ...run().run, status: "failed" } }))).toBeNull();
+    expect(openingSentence(run({ article: null }))).toBeNull();
+    expect(openingSentence(run({ article: { ...run().article!, claims: [] } }))).toBeNull();
   });
 });
 
@@ -212,5 +231,59 @@ describe("a stage's summary", () => {
     expect(stageSummary({ name: "ingest", output: null })).toBeNull();
     expect(stageSummary({ name: "ingest", output: { segments: "no" } })).toBeNull();
     expect(stageSummary({ name: "publish", output: {} })).toBeNull();
+  });
+});
+
+describe("the lines that explain the screen", () => {
+  const all = [
+    TILE_NOTES.kept,
+    TILE_NOTES.supported,
+    ...[0, 2].flatMap((count) => [TILE_NOTES.removed(count), TILE_NOTES.flagged(count)]),
+    REMOVED_EXPLAINER,
+    flaggedExplainer([{ by: "judge" }]),
+    flaggedExplainer([{ by: "judge" }, { by: "code" }]),
+    rerunStatus("draft"),
+    ...(["demo", "live", null] as const).flatMap((mode) => [rerunExplainer(mode, "wide"), rerunExplainer(mode, "narrow")]),
+  ];
+
+  it("are plain: no dashes used as punctuation", () => {
+    for (const line of all) expect(line).not.toMatch(/[\u2013\u2014]/);
+  });
+
+  it("say a re-run costs nothing only where the server replays recordings", () => {
+    expect(rerunExplainer("demo", "wide")).toBe(
+      "Re-run from here replays that stage and every stage after it from the recordings. It costs nothing and adds a new run to the list on the left."
+    );
+    expect(rerunExplainer("live", "wide")).toContain("new model calls. That costs a few cents.");
+    for (const mode of ["live", null] as const) {
+      expect(rerunExplainer(mode, "wide")).not.toContain("costs nothing");
+      expect(rerunExplainer(mode, "wide")).not.toContain("recordings");
+    }
+  });
+
+  it("point at the list a screen of that width has", () => {
+    expect(rerunExplainer("demo", "narrow")).toContain("the list on the first page");
+    expect(rerunExplainer("demo", "narrow")).not.toContain("on the left");
+  });
+
+  it("call a flag an opinion only when the judge raised every one of them", () => {
+    expect(flaggedExplainer([{ by: "judge" }])).toContain("That is an opinion");
+    expect(flaggedExplainer([{ by: "judge" }, { by: "code" }])).not.toContain("opinion");
+    expect(flaggedExplainer([{ by: "code" }])).toContain("code check");
+  });
+
+  it("do not give one reason for a removal when code has seven", () => {
+    expect(TILE_NOTES.removed(2)).toContain("such as");
+    expect(REMOVED_EXPLAINER).toContain("fixed rule, not an opinion");
+  });
+
+  it("do not speak of removed or doubted sentences when there are none", () => {
+    expect(TILE_NOTES.removed(0)).toBe("Every drafted sentence passed the fixed checks.");
+    expect(TILE_NOTES.flagged(0)).toBe("A second model read them and doubts none.");
+    expect(TILE_NOTES.flagged(1)).toBe("A second model doubts them. Still in the article.");
+  });
+
+  it("say which stage a re-run in progress started from", () => {
+    expect(rerunStatus("draft")).toBe("Re-running from the draft stage. The other re-run buttons are off until it finishes.");
   });
 });
