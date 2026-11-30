@@ -42,15 +42,16 @@ export function LiveStages({ stages }: { stages: LiveStage[] }) {
             alignItems: "center",
             gap: 12,
             padding: "10px 14px",
-            opacity: stage.status === "waiting" ? 0.55 : 1,
           }}
         >
           <span className="micro" style={{ width: 18 }}>
             {position + 1}
           </span>
+          {/* A stage that has not started is quieter, in the quietest text colour that can
+              still be read. Fading the whole row took its text under 4.5:1. */}
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ fontWeight: 600 }}>{stage.name}</span>
-            <span style={{ color: "var(--text2)", marginLeft: 8, fontSize: 13 }}>
+            <span style={{ fontWeight: 600, color: stage.status === "waiting" ? "var(--text3)" : undefined }}>{stage.name}</span>
+            <span style={{ color: stage.status === "waiting" ? "var(--text3)" : "var(--text2)", marginLeft: 8, fontSize: 13 }}>
               {STAGE_WORDS[stage.name]}
             </span>
           </span>

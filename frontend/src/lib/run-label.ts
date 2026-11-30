@@ -4,6 +4,7 @@
  * note the API returns for a seed that was altered, or the stage a re-run started from.
  */
 
+import type { MyRun } from "./my-runs";
 import { STAGES, type RunRow, type SeedSummary, type StageName } from "./types";
 
 export type RunLabel = {
@@ -51,6 +52,26 @@ function stageOf(run: RunRow): StageName | null {
   const step = parts[parts.length - 2] ?? "";
   const stage = step.startsWith("r-") ? step.slice(2) : "";
   return STAGES.find((name) => name === stage) ?? null;
+}
+
+/**
+ * A run this browser remembered, as a row of the list. The browser keeps only the id, the
+ * title, the kind and the time: the rest is what is true of every run it remembers.
+ */
+export function rowOf(run: MyRun): RunRow {
+  return {
+    id: run.id,
+    title: run.title,
+    created_at: run.at,
+    status: "completed",
+    source: run.kind === "re-run" ? "replay" : "seed",
+    mode: "demo",
+    pinned: false,
+    error: null,
+    seed_id: null,
+    parent_run_id: null,
+    replay_from_stage: null,
+  };
 }
 
 export function runLabel(run: RunRow, seeds: readonly SeedSummary[]): RunLabel {

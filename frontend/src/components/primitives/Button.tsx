@@ -35,6 +35,7 @@ export function Button({
   children,
   disabled,
   style,
+  className,
   ...rest
 }: ButtonProps) {
   const variantStyle = VARIANT_STYLES[variant];
@@ -42,6 +43,8 @@ export function Button({
   return (
     <button
       disabled={disabled}
+      // The button keeps its size and gets a 44px target for a finger: see `.tap-44`.
+      className={className ? `tap-44 ${className}` : "tap-44"}
       style={{
         display: "inline-flex",
         alignItems: "center",

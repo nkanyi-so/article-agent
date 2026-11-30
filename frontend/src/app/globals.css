@@ -41,9 +41,11 @@
   --accent: #345ff0;
   --accentText: #ffffff;
   --run: #2f6fe0;
-  --pass: #0f9b6a;
-  --fail: #dd3a3a;
-  --err: #b06f00;
+  /* These three are also used for small text, on white and on their own tints: each is
+     at least 4.5:1 there. */
+  --pass: #0a7a52;
+  --fail: #c92a2a;
+  --err: #8f5a00;
   --shadow: 0 1px 2px rgba(16, 18, 22, 0.04),
     0 10px 28px -16px rgba(16, 18, 22, 0.18);
 }
@@ -217,8 +219,15 @@ body {
   max-height: calc(100vh - 110px);
   overflow-y: auto;
 }
+/* Closes the sheet on a phone. A 44px target for a finger, without moving the heading. */
 .evidence-close {
   display: none;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -12px 0;
+  padding: 0;
 }
 .score-row {
   display: grid;
@@ -310,7 +319,7 @@ body {
 }
 .note-removed {
   border: 1px solid color-mix(in srgb, var(--fail) 28%, transparent);
-  background: color-mix(in srgb, var(--fail) 7%, transparent);
+  background: color-mix(in srgb, var(--fail) 6%, transparent);
   border-radius: 8px;
   padding: 10px 12px;
 }
@@ -434,6 +443,36 @@ p.score-foot {
 }
 .rerun-status:not(:empty) {
   margin-top: 10px;
+}
+
+/* The runs this browser started, on the first page: two lines each, as in the sidebar. */
+.my-run {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 4px 0;
+  text-decoration: none;
+}
+.my-run > :first-child {
+  color: var(--accent);
+}
+.my-run:hover > :first-child {
+  text-decoration: underline;
+}
+.my-run:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* A long placeholder ends in an ellipsis on a narrow screen, not in half a word. */
+input::placeholder {
+  text-overflow: ellipsis;
+}
+input {
+  text-overflow: ellipsis;
 }
 
 /* A field that cannot be used looks like one. */

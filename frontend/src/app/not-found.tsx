@@ -29,6 +29,7 @@ export default function NotFound() {
       </p>
       <Link
         href="/"
+        className="tap-44"
         style={{
           display: "inline-flex",
           alignItems: "center",

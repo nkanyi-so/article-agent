@@ -110,7 +110,11 @@ export function RunScreen({ run }: { run: RunDetail }) {
 
   const { article } = run;
   const replayed = replayedFromRecordings(run);
-  const busyFrom = replay !== null && replay.live.ended === null ? replay.from : null;
+  // A re-run is in progress until this page is left for the new run's. Once the run has
+  // ended there is a short wait for that page: the buttons stay off through it, or a
+  // second press in that moment would start a second re-run. A re-run that ends with no
+  // run to open (it was refused, or the stream broke first) gives the buttons back.
+  const busyFrom = replay !== null && (replay.live.ended === null || replay.live.runId !== null) ? replay.from : null;
 
   return (
     <div className="page" style={{ display: "grid", gap: 20 }}>

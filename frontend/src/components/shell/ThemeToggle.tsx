@@ -50,6 +50,8 @@ export function ThemeToggle() {
       {(["dark", "light"] as Theme[]).map((t) => (
         <button
           key={t}
+          type="button"
+          className="tap-44"
           onClick={() => applyTheme(t)}
           style={{
             padding: "3px 10px",

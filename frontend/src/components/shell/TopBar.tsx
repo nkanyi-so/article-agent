@@ -27,6 +27,7 @@ export function TopBar({ runId }: TopBarProps) {
       {/* Brand — links home */}
       <Link
         href="/"
+        className="tap-44"
         style={{
           display: "flex",
           alignItems: "center",

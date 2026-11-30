@@ -76,7 +76,6 @@ export function Trace({
                     The others are disabled and dimmed. At any other time all of them work. */}
                 <Button
                   variant="secondary"
-                  className="tap-44"
                   disabled={busyFrom !== null && !rerunning}
                   aria-disabled={rerunning || undefined}
                   aria-busy={rerunning || undefined}
