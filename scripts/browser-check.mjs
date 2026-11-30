@@ -252,34 +252,105 @@ async function journey(width, metrics) {
     // What a re-run costs depends on the server, so the line arrives once the server has said it replays recordings.
     await until("the trace to say what a re-run does here", async () =>
       (await text()).includes("Re-run from here replays that stage and every stage after it from the recordings. It costs nothing"), 15000);
+    // On the host a replay can be over in a moment, so the request is held back for a
+    // second and a half in the page before it is sent. The server gets the same request.
+    // And from the press until the page has moved on, every state the buttons pass
+    // through is written down, so nothing that shows only for a moment is missed.
+    await js(`(() => {
+      const send = window.fetch.bind(window);
+      window.__replays = 0;
+      window.fetch = (input, init) => {
+        const url = typeof input === "string" ? input : input.url ?? String(input);
+        if (!url.includes("/replay/stream")) return send(input, init);
+        window.__replays += 1;
+        return new Promise((resolve) => setTimeout(resolve, 1500)).then(() => send(input, init));
+      };
+      window.__rerunStates = [];
+      const read = () => {
+        const buttons = ${reruns}.filter(Boolean);
+        if (buttons.length === 0) return;
+        const state = JSON.stringify({ path: location.pathname, labels: buttons.map((b) => b.innerText), off: buttons.map((b) => b.disabled) });
+        if (window.__rerunStates.at(-1) !== state) window.__rerunStates.push(state);
+      };
+      new MutationObserver(read).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    })()`);
     await click("Re-run from here (draft)", `[...document.querySelectorAll("button")].filter((b) => b.innerText.includes("Re-run from here"))[2]`);
-    // The re-run starts: its stages appear under a heading that names the stage. Read in
-    // the same look, because on the host a replay can be over in a moment: the pressed
-    // button says so, the others are off, and a status line says why.
+    // The re-run starts: its stages appear under a heading that names the stage. The
+    // pressed button says so, the others are off and dimmed, and a status line says why.
     // Headings are shown in capitals, and the page's text comes back as shown.
-    const busy = await until("the re-run to start", () => js(`(() => { const buttons = ${reruns};
+    const look = `(() => { const buttons = ${reruns};
       const heading = document.querySelector('section[aria-label="Re-run in progress"] h2')?.innerText.toLowerCase() ?? "";
       if (!heading.includes("re-running from the draft stage")) return null;
-      const status = document.querySelector('[role="status"].rerun-status')?.innerText ?? "";
-      return { labels: buttons.map((b) => b.innerText), off: buttons.map((b) => b.disabled), status }; })()`), 15000);
+      const line = document.querySelector('[role="status"].rerun-status');
+      return { labels: buttons.map((b) => b.innerText), off: buttons.map((b) => b.disabled),
+        dim: buttons.map((b) => Number(getComputedStyle(b).opacity)), cursor: buttons.map((b) => getComputedStyle(b).cursor),
+        status: line?.innerText ?? "", below: !!line && line.getBoundingClientRect().top >= buttons.at(-1).getBoundingClientRect().bottom }; })()`;
+    const busy = await until("the re-run to start", () => js(look), 15000);
     if (busy.labels[2] !== "Re-running…" || busy.off[2]) throw new Error(`the pressed button reads ${JSON.stringify(busy.labels[2])}`);
     if (!busy.off.every((off, at) => off === (at !== 2))) throw new Error(`the other re-run buttons are not off: ${JSON.stringify(busy.off)}`);
     if (!busy.status.includes("Re-running from the draft stage") || !busy.status.includes("off until it finishes")) throw new Error(`the status line reads: ${busy.status}`);
+    if (!busy.below) throw new Error("the status line is not below the trace");
+    // Dimmed, not only unclickable. The fade takes a moment, so it is waited for.
+    const dimmed = await until("the other re-run buttons to dim", async () => {
+      const now = await js(look);
+      return now && now.dim.every((opacity, at) => (at === 2 ? opacity === 1 : opacity <= 0.5)) ? now : null;
+    }, 1200).catch(() => { throw new Error("the other re-run buttons are off but not dimmed"); });
+    if (dimmed.cursor[2] !== "progress" || dimmed.cursor.some((cursor, at) => at !== 2 && cursor !== "not-allowed")) {
+      throw new Error(`the cursors over the re-run buttons are ${JSON.stringify(dimmed.cursor)}`);
+    }
     await shot(width, "7-rerun");
+    // A second press while it is going, on the pressed button and on another, starts nothing.
+    await click("the pressed button again", `${reruns}[2]`);
+    await click("another stage's re-run", `${reruns}[0]`);
     await until("the new run's page", async () => {
       const path = await js(`location.pathname`);
       return path !== runPath && (await text()).includes("Re-run of");
     }, 60000);
-    return `opened ${await js("location.pathname")}, marked as a re-run of ${runPath.split("/").pop()}`;
+    // The address changed inside the same document, so what was written down is still there.
+    // Until the page moved on, the buttons never came back: the label did not return to
+    // "Re-run from here" and nothing was switched on again on the old run's page.
+    const seen = (await js(`window.__rerunStates ?? []`)).map((state) => JSON.parse(state));
+    const started = seen.findIndex((state) => state.labels[2] === "Re-running…");
+    if (started === -1) throw new Error(`the pressed button was never seen to say it is re-running: ${JSON.stringify(seen)}`);
+    const back = seen.slice(started).find((state) => state.path === runPath && (state.labels[2] !== "Re-running…" || state.off.some((off, at) => off !== (at !== 2))));
+    if (back) throw new Error(`the re-run buttons came back before the new run opened: ${JSON.stringify(back)}`);
+    const sent = await js(`window.__replays`);
+    if (sent !== 1) throw new Error(`${sent} re-runs were started by one press and two more while it was going`);
+    const opened = await js(`location.pathname`);
+    if (!opened.startsWith(`${runPath}--r-draft--`)) throw new Error(`landed on ${opened}, which is not a re-run of ${runPath} from the draft stage`);
+    // The new run's page is at rest: every stage offers a re-run again and nothing is said.
+    const rest = await until("the new run's trace", () => js(`(() => { const buttons = ${reruns};
+      return buttons.length === 5 ? { labels: buttons.map((b) => b.innerText), off: buttons.map((b) => b.disabled),
+        status: document.querySelector('[role="status"].rerun-status')?.innerText ?? null } : null; })()`), 15000);
+    if (rest.labels.some((label) => label !== "Re-run from here") || rest.off.some(Boolean) || rest.status !== "") {
+      throw new Error(`the new run's re-run buttons are ${JSON.stringify(rest)}`);
+    }
+    if (width === "desktop") {
+      // The new run is in the list on the left with its two lines, and it is the one marked as open.
+      const entry = await until("the new run in the sidebar", () => js(`(() => {
+        const a = document.querySelector('nav.sidebar a[href="${opened}"]'); if (!a) return null;
+        return { name: a.firstElementChild.innerText, note: a.querySelector(".run-note")?.innerText ?? "", open: getComputedStyle(a).borderTopColor !== "rgba(0, 0, 0, 0)" }; })()`), 15000);
+      if (!entry.name.endsWith("· re-run") || entry.note !== "Re-run from the draft stage" || !entry.open) {
+        throw new Error(`the new run's entry in the sidebar is ${JSON.stringify(entry)}`);
+      }
+    }
+    return `opened ${opened}, marked as a re-run of ${runPath.split("/").pop()}; the buttons stayed off until then`;
   });
 
   await step(width, "the list of runs is the seeded ones plus this browser's", async () => {
     await send("Page.navigate", { url: `${BASE}/` });
     await until("this browser's runs", async () => (await text()).toLowerCase().includes("runs you started in this browser"));
-    const mine = await js(`[...document.querySelectorAll('section[aria-label="Runs you started"] a')].map((a) => a.innerText)`);
+    // Each has two lines here too: on a phone this is the only list of runs there is.
+    const listed = await js(`[...document.querySelectorAll('section[aria-label="Runs you started"] a')].map((a) => ({
+      name: a.firstElementChild.innerText, note: a.querySelector(".run-note")?.innerText ?? "", height: a.getBoundingClientRect().height }))`);
+    const mine = listed.map((run) => run.name);
     if (!mine.some((label) => label.includes("re-run")) || !mine.some((label) => label.endsWith("run") && !label.includes("re-run"))) {
       throw new Error(`expected a run and a re-run, got ${JSON.stringify(mine)}`);
     }
+    if (listed.find((run) => run.name.endsWith("· re-run"))?.note !== "Re-run from the draft stage" || listed.some((run) => !run.note)) {
+      throw new Error(`a run on the first page has no second line: ${JSON.stringify(listed)}`);
+    }
+    if (listed.some((run) => run.height < 44)) throw new Error(`a run on the first page is too small for a finger: ${JSON.stringify(listed)}`);
     let where = "the first page";
     if (width === "desktop") {
       // The sidebar is only shown on a wide screen. It must hold the same runs, and stay
