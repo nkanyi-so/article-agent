@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useId, useState, type ReactNode } from "react";
 import { StatCard } from "@/components/primitives/StatCard";
 import {
   evidenceFor,
@@ -8,6 +10,7 @@ import {
   removalReason,
   scores,
 } from "@/lib/article";
+import { REMOVED_EXPLAINER, TILE_NOTES, flaggedExplainer } from "@/lib/copy";
 import type { RunDetail, Segment } from "@/lib/types";
 
 /** What is chosen: a sentence by its index, the headline, or nothing. */
@@ -64,15 +67,18 @@ function Heading({ children, count }: { children: ReactNode; count?: number }) {
 
 export function ScoreCards({ run }: { run: RunDetail }) {
   const s = scores(run);
+  const [scoringOpen, setScoringOpen] = useState(false);
+  const scoringId = useId();
   const share = (value: number | null): string =>
     value === null ? "not judged" : `${Math.round(value * 100)}%`;
   return (
     <section aria-label="Scores">
       <div className="score-row">
-        <StatCard label="Sentences kept" value={s.kept} />
+        <StatCard label="Sentences kept" value={s.kept} note={TILE_NOTES.kept} />
         <StatCard
           label="Removed by code"
           value={<span style={{ color: s.removed ? "var(--fail)" : undefined }}>{s.removed}</span>}
+          note={TILE_NOTES.removed(s.removed)}
         />
         <StatCard
           label="Flagged by the judge"
@@ -81,16 +87,43 @@ export function ScoreCards({ run }: { run: RunDetail }) {
               {s.flagged ?? "not judged"}
             </span>
           }
+          note={s.flagged === null ? undefined : TILE_NOTES.flagged(s.flagged)}
         />
-        <StatCard label="Judged supported" value={share(s.withQuestion)} accent />
+        <StatCard
+          label="Judged supported"
+          value={share(s.withQuestion)}
+          accent
+          note={s.withQuestion === null ? undefined : TILE_NOTES.supported}
+        />
       </div>
-      <p style={{ margin: "10px 2px 0", fontSize: 12.5, color: "var(--text3)", lineHeight: 1.6 }}>
-        {s.judgeFailed
-          ? `The judge could not be used on this run (${s.judgeFailed}), so nothing is flagged and no score is shown. That is a failure of the machinery, not a verdict.`
-          : s.withQuestion === null
-            ? "This run was not evaluated."
-            : `Judged supported counts each sentence and the headline, reading an answer together with the question it replied to. With the cited lines entirely alone it is ${share(s.alone)}. Code checks on this run: ${s.codeChecksPassed ? "all passed" : "one or more failed"}.`}
-      </p>
+      {s.judgeFailed || s.withQuestion === null ? (
+        <p className="score-foot">
+          {s.judgeFailed
+            ? `The judge could not be used on this run (${s.judgeFailed}), so nothing is flagged and no score is shown. That is a failure of the machinery, not a verdict.`
+            : "This run was not evaluated."}
+        </p>
+      ) : (
+        <>
+          {/* What a reader needs first stays in view. How the share is counted, and the
+              stricter figure, open in place for the reader who asks. */}
+          <div className="score-foot">
+            <span>Code checks on this run: {s.codeChecksPassed ? "all passed" : "one or more failed"}.</span>
+            <button
+              type="button"
+              className="text-toggle"
+              aria-expanded={scoringOpen}
+              aria-controls={scoringId}
+              onClick={() => setScoringOpen(!scoringOpen)}
+            >
+              {scoringOpen ? "Hide how this is scored" : "How this is scored"}
+            </button>
+          </div>
+          <p id={scoringId} className="score-detail" hidden={!scoringOpen}>
+            Judged supported counts each sentence and the headline, reading an answer together with the
+            question it replied to. With the cited lines entirely alone it is {share(s.alone)}.
+          </p>
+        </>
+      )}
     </section>
   );
 }
@@ -115,7 +148,7 @@ export function ArticlePanel({
         <Choosable
           flagged={headlineFlagged}
           pressed={selected === "headline"}
-          onChoose={() => onSelect(selected === "headline" ? null : "headline")}
+          onChoose={() => onSelect("headline")}
         >
           {article.headline.text}
         </Choosable>
@@ -129,7 +162,7 @@ export function ArticlePanel({
                 flagged={sentence.flagged}
                 pressed={selected === sentence.index}
                 label={`${sentence.text}${sentence.flagged ? " (flagged by the judge)" : ""}`}
-                onChoose={() => onSelect(selected === sentence.index ? null : sentence.index)}
+                onChoose={() => onSelect(sentence.index)}
               >
                 {sentence.text}
               </Choosable>
@@ -156,13 +189,17 @@ function Line({ segment, question = false }: { segment: Segment; question?: bool
 export function EvidencePanel({
   run,
   selected,
+  sheet,
   onClose,
 }: {
   run: RunDetail;
   selected: Selection;
+  /** False for the sentence the run opened on: on a phone the lines then stay in the page
+   * and do not come up over the article, which the visitor has not read yet. */
+  sheet: boolean;
   onClose: () => void;
 }) {
-  const open = selected !== null;
+  const open = selected !== null && sheet;
   let body: ReactNode;
   if (selected === null) {
     body = (
@@ -285,6 +322,7 @@ export function FlagList({ run, onSelect }: { run: RunDetail; onSelect: (selecti
   return (
     <section className="panel">
       <Heading count={found.length}>Flagged · still in the article</Heading>
+      {found.length > 0 && <p className="list-note">{flaggedExplainer(found)}</p>}
       {found.length === 0 ? (
         <p style={{ margin: 0, color: "var(--text2)" }}>
           {run.evaluation?.judge.outcome === "judged"
@@ -319,6 +357,7 @@ export function RemovedList({ run }: { run: RunDetail }) {
   return (
     <section className="panel">
       <Heading count={removed.length}>Removed by code · not in the article</Heading>
+      {removed.length > 0 && <p className="list-note">{REMOVED_EXPLAINER}</p>}
       {removed.length === 0 ? (
         <p style={{ margin: 0, color: "var(--text2)" }}>
           Code removed nothing: every sentence the model drafted had its numbers, dates, names and

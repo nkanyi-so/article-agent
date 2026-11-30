@@ -336,9 +336,133 @@ body {
   text-decoration: underline;
 }
 
+/* The second line of a run in the sidebar: what tells two runs of one organisation apart. */
+.run-note {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text2);
+}
+/* Amber alone is under 4.5:1 on the light sidebar, so it is mixed towards the text. */
+.run-note.warn {
+  color: color-mix(in srgb, var(--err) 80%, var(--text));
+}
+
+/* One plain line under a tile's number. */
+.stat-note {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text2);
+}
+
+/* Under the tiles: what is always said, and the control that opens the rest in place. */
+.score-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  margin: 4px 2px 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text3);
+}
+p.score-foot {
+  display: block;
+  margin-top: 10px;
+}
+.score-detail {
+  margin: 0 2px 4px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--border2);
+  max-width: 70em;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text2);
+  animation: fadeIn 0.3s ease-out both;
+}
+/* A control that reads as a link and opens something in place. Tall enough for a finger. */
+.text-toggle {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text2);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.text-toggle:hover {
+  color: var(--text);
+}
+.text-toggle:focus-visible,
+.tap-44:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A sentence under a heading that says what the list or the control below it is. */
+.list-note {
+  margin: -4px 0 10px;
+  max-width: 70em;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text2);
+}
+
+/* A button keeps its size and gets a 44px target for a finger, centred on it. */
+.tap-44 {
+  position: relative;
+}
+.tap-44::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+/* Said below the trace while a re-run is going. Empty, it takes no room. */
+.rerun-status {
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--accent);
+}
+.rerun-status:not(:empty) {
+  margin-top: 10px;
+}
+
+/* A field that cannot be used looks like one. */
+input:disabled,
+textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Wording that depends on whether the sidebar is on screen. */
+.narrow-only {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .score-detail {
+    animation: none;
+  }
+}
+
 @media (max-width: 900px) {
   .sidebar {
     display: none !important;
+  }
+  .wide-only {
+    display: none;
+  }
+  .narrow-only {
+    display: inline;
   }
   /* The top bar stays on one line on a phone, and inside the screen: the tagline goes. */
   .topbar-tagline {
