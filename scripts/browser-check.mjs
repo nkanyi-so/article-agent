@@ -249,7 +249,9 @@ async function journey(width, metrics) {
     if (idle.length !== 5 || idle.some(([label, disabled]) => label !== "Re-run from here" || disabled)) {
       throw new Error(`before a re-run every stage offers one: ${JSON.stringify(idle)}`);
     }
-    if (!(await text()).includes("Re-run from here replays that stage and every stage after it from the recordings.")) throw new Error("the trace does not say what a re-run does");
+    // What a re-run costs depends on the server, so the line arrives once the server has said it replays recordings.
+    await until("the trace to say what a re-run does here", async () =>
+      (await text()).includes("Re-run from here replays that stage and every stage after it from the recordings. It costs nothing"), 15000);
     await click("Re-run from here (draft)", `[...document.querySelectorAll("button")].filter((b) => b.innerText.includes("Re-run from here"))[2]`);
     // The re-run starts: its stages appear under a heading that names the stage. Read in
     // the same look, because on the host a replay can be over in a moment: the pressed
