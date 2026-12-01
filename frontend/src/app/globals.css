@@ -433,6 +433,30 @@ p.score-foot {
   transform: translateY(-50%);
 }
 
+/* The mark in the top bar: the logo tile, 26px, in its own colours in both themes. */
+.brand-mark {
+  position: relative;
+  display: block;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+.brand-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The charcoal tile has no visible edge on the dark top bar, so it gets a hairline there.
+   On the light top bar its edge is plain to see and it gets none. */
+[data-theme="dark"] .brand-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--border);
+  border-radius: 6.5px;
+  pointer-events: none;
+}
+
 /* Said below the trace while a re-run is going. Empty, it takes no room. */
 .rerun-status {
   margin: 0;
