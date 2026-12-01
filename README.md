@@ -2,7 +2,7 @@
 
 Turns a meeting or interview transcript into a short article in which every sentence can be checked against what was said.
 
-**Live demo:** https://article-agent-web.vercel.app. It replays recordings of real model calls, so it needs no key and spends nothing. Every transcript, person and company in it is invented. One of the four demo runs has a draft altered by hand, and says so, to show the code removing something false.
+**Live demo:** https://article-agent-web.vercel.app. Inspired by work I did for a client. This is an independent rebuild on made-up data: it contains no client code and no client data. The demo replays recordings of real model calls, so it needs no key and spends nothing. Every transcript, person and company in it is invented. One of the four demo runs has a draft altered by hand, and says so, to show the code removing something false.
 
 ![A flagged sentence, the transcript line it cites, and the judge's reason](docs/screens/05-sentence-flagged-light-desktop.png)
 
@@ -10,7 +10,11 @@ Turns a meeting or interview transcript into a short article in which every sent
 
 Every sentence of the article points at the transcript lines behind it. Code removes any sentence in which a number, date, name or quotation it can read is not in those lines or their speaker labels. A judge model then reads each sentence that is left against its lines and flags the ones it finds unsupported, and every flag is shown to the reader.
 
-The judge is a second model, a different one from the model that writes, so the writer does not mark its own work. A sentence is grounded when the lines it cites support it. This does not claim the writer adds nothing: code can only see what is missing from the cited lines, the judge is a model and can miss things, and a sentence the judge flags stays in the article, marked, where a sentence code can show to be wrong is removed.
+The judge is a second model, a different one from the model that writes, so the writer does not mark its own work. A sentence is grounded when the lines it cites support it. This does not claim the writer adds nothing: code can only see what is missing from the cited lines, the judge is a model and can miss things, and a sentence the judge flags stays in the article, marked. Code removes a sentence whose numbers, names or quotations are missing from the lines it cites. That is not the same as wrong: most of the sentences it removed were true and named something their cited line did not.
+
+### What the grounding check does not catch
+
+The code looks for numbers, dates, capitalised names and quotations in the cited lines. It never reads verbs or negation. So "revenue fell 12 percent" passes against a cited line saying revenue rose 12 percent, because the 12 is there. A sentence with no number, name or quotation passes on having any citation at all. Only the judge stands behind such a sentence, and a judge flag marks a sentence and never removes it.
 
 ## How it works
 
@@ -46,7 +50,9 @@ The thresholds are a mean of at least 0.90 and no case under 0.80.
 
 "Read with the question shown" is the second measure: it was introduced after two runs failed the first, cited lines alone, and the pass comes from that change. No threshold number was changed, and on cited lines alone this run would still fail the 0.80 floor.
 
-Two more numbers give the scale. Code removed 14 of 468 drafted sentences (3.0%). The judge still flags about one kept sentence in 23, mostly additions by the writer that no code rule can see, such as a job title the cited lines do not state. The judge itself was checked against 29 hand-labelled pairs, 13 of them known to be unsupported, and agreed on all of them.
+Two more numbers give the scale. Code removed 14 of 468 drafted sentences (3.0%). The judge still flags about one kept sentence in 23, mostly additions by the writer that no code rule can see, such as a job title the cited lines do not state. The judge itself was checked against 29 hand-labelled pairs, 13 of them known to be unsupported, and agreed on all of them. In the first run it disagreed with one label. That label was wrong and was corrected.
+
+The figures in this section are in [`backend/evals/results/2026-12-01-replay.json`](backend/evals/results/2026-12-01-replay.json), the output of replaying the committed recordings. The three earlier files in that folder are the live runs as they came out, before two judge recordings were made again, and the latest of them says 0.956, 0.900 and 12 of 468.
 
 All ten transcripts were written for this project: this is evidence that the checks can fail and were made to pass honestly, not a benchmark. Full detail: [docs/EVALS.md](docs/EVALS.md).
 

@@ -2,7 +2,7 @@
 
 Run on 2026-11-19. Fifteen cases with expectations written by hand: ten transcripts that must produce an article (six of them never seen while the prompt was developed), and five inputs that must be refused. Every case was run three times, because single runs of the same case differ widely: in the table below one case's three runs span 0.59 to 0.90 on the stricter measure. `make check` replays all of it from recordings and fails on any missed threshold.
 
-The cases are in `backend/evals/cases.json` and `backend/evals/cases/`, the thresholds in `backend/app/evals/thresholds.py`, and the result files as they came out in `backend/evals/results/`.
+The cases are in `backend/evals/cases.json` and `backend/evals/cases/`, the thresholds in `backend/app/evals/thresholds.py`, and four result files in `backend/evals/results/`. The first three are the live runs of 19 November as they came out. They do not hold the numbers in the tables below: the latest of them, `2026-11-19-third.json`, says 0.956, 0.900 and 12 of 468 removed. The fourth, `2026-12-01-replay.json`, is the output of replaying the committed recordings on 1 December 2026 with no model call. It holds the numbers below: 0.959, 0.904 and 14 of 468. The difference is ground rule 5 and the two judge recordings made again after it, explained under the first table. A test fails if a replay stops matching that file.
 
 ## Judged groundedness, per case
 
@@ -24,7 +24,7 @@ The share of kept sentences, and the headline, that the judge found supported by
 | **Lowest case mean** | **0.906** | **0.730** |
 | Needs | mean at least 0.90, no case under 0.80: **pass** | reported, not a threshold: it would fail the 0.80 floor |
 
-**The second measure was introduced after two runs failed the first, and the pass comes from that change.** The first two live runs were held to "cited lines alone" and failed it (0.917 with one case at 0.773, then 0.902 with one case at 0.765). The cause was real: the writer often cites a bare answer, `October 2025.`, without the question that says what happened then. A prompt fix did not work: it took the bare-answer sentences from four to seven. So the code now records the question each cited answer replied to, shows it to the reader marked "added by code, not cited by the model · not evidence", and shows it to the judge the same way. A headline is now judged against the whole kept article. No threshold number was changed. Both scores are reported in every result so the effect of the change stays visible, and on the first measure this run would still fail. All three result files are kept: [backend/evals/results/](../backend/evals/results/). The table above is what `make check` replays today: it is the third run with two judge recordings made again after ground rule 5 was added, which moved the first column's mean from 0.956 to 0.959. Full account: [0014](decisions/0014-first-judged-runs.md).
+**The second measure was introduced after two runs failed the first, and the pass comes from that change.** The first two live runs were held to "cited lines alone" and failed it (0.917 with one case at 0.773, then 0.902 with one case at 0.765). The cause was real: the writer often cites a bare answer, `October 2025.`, without the question that says what happened then. A prompt fix did not work: it took the bare-answer sentences from four to seven. So the code now records the question each cited answer replied to, shows it to the reader marked "added by code, not cited by the model · not evidence", and shows it to the judge the same way. A headline is now judged against the whole kept article. No threshold number was changed. Both scores are reported in every result so the effect of the change stays visible, and on the first measure this run would still fail. All three live result files are kept: [backend/evals/results/](../backend/evals/results/). The table above is what `make check` replays today, saved as `2026-12-01-replay.json`: it is the third run with two judge recordings made again after ground rule 5 was added, which moved the first column's mean from 0.956 to 0.959. Full account: [0014](decisions/0014-first-judged-runs.md).
 
 ## The code checks, in all 30 runs
 
@@ -41,7 +41,7 @@ The share of kept sentences, and the headline, that the judge found supported by
 
 ## What the code removes
 
-14 of 468 drafted sentences (3.0%; the ceiling is 10%). Nine lost to the name rule, three with no citation, two by the wrong-speaker rule. Most removals are true sentences that named something their cited line did not; that is the cost of a strict check. On the six transcripts the prompt had never seen, the first run removed 3 of 93 (3.2%), and two of those three were real catches: the writer called a speaker "Chair" where nobody in the transcript does.
+14 of 468 drafted sentences (3.0%; the ceiling is 10%). The third live run's own file says 12 of 468: ground rule 5, added after it, removes two more. Nine lost to the name rule, three with no citation, two by the wrong-speaker rule. Most removals are true sentences that named something their cited line did not; that is the cost of a strict check. On the six transcripts the prompt had never seen, the first run removed 3 of 93 (3.2%), and two of those three were real catches: the writer called a speaker "Chair" where nobody in the transcript does.
 
 ## What the judge still flags
 
@@ -57,6 +57,10 @@ The other three are arguable, or a question two turns back that the code does no
 ## Judge calibration
 
 The judge was checked against known answers: 29 sentence-and-citation pairs labelled by hand, 13 of them known negatives (a wrong number, the wrong speaker, a dropped hedge, an invented cause, arithmetic nobody did, an empty claim, a sentence only the question supports). It agreed on all 29 and failed all 13, in each of three passes. In the first run it disagreed with one label; the label was wrong and was corrected, with the reason recorded in `backend/evals/calibration.json`.
+
+## What the grounding check does not catch
+
+The code looks for numbers, dates, capitalised names and quotations in the cited lines. It never reads verbs, negation or meaning. "Revenue fell 12 percent" is kept against a cited line saying revenue rose 12 percent, and "Cole agreed that the depot should close" is kept citing "I disagree." A sentence with no number, name or quotation passes on having any citation at all. Only the judge stands behind such a sentence, and a flag from the judge never removes it.
 
 ## Limits
 

@@ -8,6 +8,7 @@ import pytest
 from app.evals import thresholds
 from app.evals.cases import EVALS_DIR, recordings_dir
 from app.evals.harness import run_set
+from app.evals.schemas import EvalSetResult
 from app.model.fixture import RECORDINGS_DIR, FixtureModelClient
 from app.model.payload import request_key
 from app.model.types import ModelClient, ModelRequest, ModelResponse
@@ -113,6 +114,41 @@ class Noting:
         return await self.inner.complete(request)
 
 
+# The result file that holds the figures the README and docs/EVALS.md publish: the output
+# of replaying the committed recordings (`tools.run_evals --out`). The three older files
+# beside it are live runs as they came out and say something slightly different.
+PUBLISHED_RESULT = EVALS_DIR / "results" / "2026-12-01-replay.json"
+DOCS = Path(__file__).resolve().parents[2]
+
+
+def replayed_file_still_matches(result: EvalSetResult) -> None:
+    """A replay today gives exactly what the committed file says, the time and note aside.
+
+    If a recording, a prompt or a check changes the numbers, this fails until the file is
+    written again, so the published figures always have a file behind them.
+    """
+    committed = EvalSetResult.model_validate_json(PUBLISHED_RESULT.read_text())
+    aside = {"ran_at", "note"}
+    assert result.model_dump(exclude=aside) == committed.model_dump(exclude=aside)
+
+
+def test_the_published_figures_are_the_ones_in_the_replay_file() -> None:
+    committed = EvalSetResult.model_validate_json(PUBLISHED_RESULT.read_text())
+    values = {total.id: total.value for total in committed.aggregates}
+    readme = (DOCS / "README.md").read_text()
+    evals = (DOCS / "docs" / "EVALS.md").read_text()
+
+    assert committed.mode == "fixture"
+    assert "mean of case means 0.959; lowest case mean 0.906" in values["J1"]
+    assert "mean of case means 0.904; lowest case mean 0.730" in values["J1-alone"]
+    assert values["E9"] == "14 of 468 (3.0%)"
+    assert values["J2"].startswith("agrees on 100% of 87 answers")
+    for page in (readme, evals):
+        assert "0.959" in page and "0.904" in page and "14 of 468" in page
+        assert "0.906" in page and "0.730" in page
+        assert PUBLISHED_RESULT.name in page
+
+
 async def test_every_recording_is_one_the_eval_set_asks_for() -> None:
     # A recording nothing asks for is dead weight, and usually a prompt that was edited
     # without re-recording. The eval set includes the three seeds, and its first pass
@@ -122,7 +158,8 @@ async def test_every_recording_is_one_the_eval_set_asks_for() -> None:
     def client_for(repeat: int) -> Noting:
         return clients.setdefault(repeat, Noting(recordings_dir(repeat)))
 
-    await run_set(client_for, repeats=thresholds.REPEATS)
+    result = await run_set(client_for, repeats=thresholds.REPEATS)
+    replayed_file_still_matches(result)
     # The seeds that are not eval cases (the hand-altered one) replay the first folder too.
     for seed in SEEDS:
         await run_seed_with(seed, client_for(1))
