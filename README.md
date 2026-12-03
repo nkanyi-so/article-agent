@@ -83,7 +83,7 @@ Demo mode replays the four seeded transcripts from recordings. Live mode writes 
 
 ## How it was built
 
-Built with AI assistance (Claude Code) under checks I set: a plan reviewed before any code, tests first on the core logic, `make check` and CI with a secret scan on every pull request, and a review of each phase's diff by a separate AI reviewer that had not written it. The full build record is kept at the [`build-log` tag](https://github.com/nkanyi-so/article-agent/tree/build-log).
+Built with AI assistance (Claude Code) under checks I set: a plan reviewed before any code, tests first on the core logic, `make check` and CI with a secret scan on every pull request, and a review of each phase's diff by a separate AI reviewer that had not written it.
 
 The decision records in `docs/decisions/` mention "the old project". That is my own earlier attempt at this idea, from June 2026, and not client code. Its frontend shell was carried over; the pipeline, the checks and the evals were rebuilt here after an audit of it.
 
