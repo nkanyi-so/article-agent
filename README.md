@@ -1,5 +1,7 @@
 # article-agent
 
+[![CI](https://github.com/nkanyi-so/article-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/nkanyi-so/article-agent/actions/workflows/ci.yml)
+
 Turns a meeting or interview transcript into a short article in which every sentence can be checked against what was said.
 
 **Live demo:** https://article-agent-web.vercel.app. Inspired by work I did for a client. This is an independent rebuild on made-up data: it contains no client code and no client data. The demo replays recordings of real model calls, so it needs no key and spends nothing. Every transcript, person and company in it is invented. One of the four demo runs has a draft altered by hand, and says so, to show the code removing something false.
@@ -81,7 +83,9 @@ Demo mode replays the four seeded transcripts from recordings. Live mode writes 
 
 ## How it was built
 
-Built with AI assistance (Claude Code) under checks I set: a plan reviewed before any code, tests first on the core logic, `make check` and CI with a secret scan on every pull request, and an independent review of each phase's diff. The full build record is kept at the [`build-log` tag](https://github.com/nkanyi-so/article-agent/tree/build-log).
+Built with AI assistance (Claude Code) under checks I set: a plan reviewed before any code, tests first on the core logic, `make check` and CI with a secret scan on every pull request, and a review of each phase's diff by a separate AI reviewer that had not written it. The full build record is kept at the [`build-log` tag](https://github.com/nkanyi-so/article-agent/tree/build-log).
+
+The decision records in `docs/decisions/` mention "the old project". That is my own earlier attempt at this idea, from June 2026, and not client code. Its frontend shell was carried over; the pipeline, the checks and the evals were rebuilt here after an audit of it.
 
 ## Next
 
